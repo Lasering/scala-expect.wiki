@@ -1,1 +1,0 @@
-Page explaining the concepts of expect.
