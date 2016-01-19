@@ -98,37 +98,31 @@ To construct a `When` you need to specify a list of actions which may be empty. 
 ```
 
 ## How expect runs
-For an expect defined as:
+The pseudo-code of what happens when the `Expect.run` method is invoked is the following:
 ```scala
-val e = new Expect(theCommand, theDefaultValue)(theExpectBlocks)
-```
-The general outline of what happens when the `run` method is invoked is the following:
+class Expect[R](command: String, defaultValue: R)(expectBlocks: ExpectBlock[R]*) {
+  def run(...): Future[R] = {
+    val process = new Process(command)
+    val intermediateResult = IntermediateResult(
+      output = "",
+      value = defaultValue,
+      executionAction = Continue)
 
-(The outline is in Scala pseudo-code because its more expressive to explain it with code than with text.)
-```scala
-def run(...): Future[R] = {
-  //This creates a OS process for theCommand
-  val richProcess = new Process(theCommand)
-  val intermediateResult = IntermediateResult(
-    output = "",
-    value = theDefaultValue,
-    executionAction = Continue
-  )
-
-  def innerRun(expectBlocks: Seq[ExpectBlock[R]]): Future[R] = {
-    if (expectBlocks is empty) {
-      process.destroy() //Make sure to destroy the OS process
-      Future.successful(intermediateResult.value)
-    } else {
-      val result = expectBlocks.head.run(process, intermediateResult)
-      result.action match {
-        case Continue => innerRun(process, result, expectBlocks.tail)
-        case Terminate => innerRun(process, result, Seq.empty)
+    def innerRun(result: IntermediateResult[R], expectBlocks: Seq[ExpectBlock[R]]): Future[R] = {
+      if (expectBlocks is empty) {
+        process.destroy() //Make sure to destroy the OS process
+        Future.successful(intermediateResult.value)
+      } else {
+        val result = expectBlocks.head.run(process, result)
+        result.action match {
+          case Continue => innerRun(result, expectBlocks.tail)
+          case Terminate => innerRun(result, Seq.empty)
+        }
       }
     }
+    
+    innerRun(intermediateResult, expectBlocks)
   }
-  
-  innerRun(process, intermediateResult, theExpectBlocks)
 }
 ```
 
