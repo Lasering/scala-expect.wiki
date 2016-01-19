@@ -98,7 +98,7 @@ To construct a `When` you need to specify a list of actions which may be empty. 
 ```
 
 ## How expect runs
-The pseudo-code of what happens when the `Expect.run` method is invoked is the following:
+The pseudo-code of what happens when the **`Expect.run`** method is invoked is the following:
 ```scala
 class Expect[R](command: String, defaultValue: R)(expectBlocks: ExpectBlock[R]*) {
   def run(...): Future[R] = {
@@ -126,7 +126,7 @@ class Expect[R](command: String, defaultValue: R)(expectBlocks: ExpectBlock[R]*)
 }
 ```
 
-Running an expect block corresponds roughly to the following:
+**`ExpectBlock.run`** corresponds roughly to the following:
 ```scala
 def run(process: Process, result: IntermediateResult[R]): Future[IntermediateResult[R]] = {
   if (there is a when that matches against result.output) {
@@ -154,7 +154,7 @@ def runWithMoreOutput(process: Process, result: IntermediateResult[R]): Future[I
 }
 ```
 
-And finally executing a when corresponds roughly to the following:
+And finally **`When.execute`** corresponds roughly to the following:
 ```scala
 def execute(process: Process, result: IntermediateResult[R]): IntermediateResult[R] = {
   val trimmedOutput = result.output minus all the text up to (inclusivé) the text matched by the when
