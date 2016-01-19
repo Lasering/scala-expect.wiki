@@ -109,7 +109,11 @@ The general outline of what happens when the `run` method is invoked is the foll
 def run(...): Future[R] = {
   //This creates a OS process for theCommand
   val richProcess = new Process(theCommand)
-  val intermediateResult = IntermediateResult(output = "", value = theDefaultValue, executionAction = Continue)
+  val intermediateResult = IntermediateResult(
+    output = "",
+    value = theDefaultValue,
+    executionAction = Continue
+  )
 
   def innerRun(expectBlocks: List[ExpectBlock[R]]): Future[R] = {
     expectBlocks match {
