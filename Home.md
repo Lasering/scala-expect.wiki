@@ -126,6 +126,7 @@ def run(...): Future[R] = {
       case _ => //We have no more expect blocks
         process.destroy() //Make sure to destroy the OS process
         Future.successful(intermediateResult.value)
+    }
   }
   
   innerRun(richProcess, intermediate, theExpectBlocks)
