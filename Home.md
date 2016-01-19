@@ -104,25 +104,28 @@ val e = new Expect(theCommand, theDefaultValue)(theExpectBlocks)
 ```
 The general outline of what happens when the `run` method is invoked is the following:
 
-(The outline is in Scala pseudo-code because its more expressive to explain it with code than with text.)
+(The outline is in Scala **pseudo-code** because its more expressive to explain it with code than with text.)
 ```scala
 def run(...): Future[R] = {
-  val richProcess = new Process(theCommand) //This creates a OS process for theCommand
-  innerRun(richProcess, IntermediateResult(output = "", value = theDefaultValue, executionAction = Continue), theExpectBlocks)
-}
+  //This creates a OS process for theCommand
+  val richProcess = new Process(theCommand)
+  val intermediateResult = IntermediateResult(output = "", value = theDefaultValue, executionAction = Continue)
 
-def innerRun(process: Process, intermediateResult: IntermediateResult[R], expectBlocks: List[ExpectBlock[R]]): Future[R] = {
-  expectBlocks match {
-    case headExpectBlock :: remainingExpectBlocks =>
-      val result = headExpectBlock.run(process, intermediateResult)
-      result.action match {
-        case Continue => innerRun(process, result, remainingExpectBlocks)
-        case Terminate => innerRun(process, result, List.empty[ExpectBlock[R]])
-      }
-    case _ => //We have no more expect blocks
-      process.destroy() //Make sure to destroy the OS process
-      Future.successful(intermediateResult.value)
+  def innerRun(expectBlocks: List[ExpectBlock[R]]): Future[R] = {
+    expectBlocks match {
+      case headExpectBlock :: remainingExpectBlocks =>
+        val result = headExpectBlock.run(process, intermediateResult)
+        result.action match {
+          case Continue => innerRun(process, result, remainingExpectBlocks)
+          case Terminate => innerRun(process, result, List.empty)
+        }
+      case _ => //We have no more expect blocks
+        process.destroy() //Make sure to destroy the OS process
+        Future.successful(intermediateResult.value)
   }
+  
+  innerRun(richProcess, intermediate, theExpectBlocks)
+}
 ```
 
 Running an expect block corresponds roughly to the following:
@@ -153,7 +156,7 @@ And finally executing a when corresponds roughly to the following:
 ```scala
 def execute(process: Process, intermediateResult: IntermediateResult[R]): IntermediateResult[R] = {
   val trimmedOutput = trimToMatchedText(intermediateResult.output)
-  var result = intermediateResult.copy[R](output = trimmedOutput)
+  var result = intermediateResult.copy(output = trimmedOutput)
   actions foreach {
     case Send(text) => process.print(text)
     case Returning(r) => result = result.copy(value = r())
