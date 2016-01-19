@@ -103,6 +103,7 @@ For an expect defined as:
 val e = new Expect(theCommand, theDefaultValue)(theExpectBlocks)
 ```
 The general outline of what happens when the `run` method is invoked is the following:
+
 (The outline is in Scala pseudo-code because its more expressive to explain it with code than with text.)
 ```scala
   def run(...): Future[R] = {
