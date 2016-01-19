@@ -98,3 +98,92 @@ To construct a `When` you need to specify a list of actions which may be empty. 
 ```
 
 ## How expect runs
+For an expect defined as:
+```scala
+val e = new Expect(theCommand, theDefaultValue)(theExpectBlocks)
+```
+The general outline of what happens when the `run` method is invoked is the following:
+(The outline is in Scala pseudo-code because its more expressive to explain it with code than with text.)
+```scala
+  def run(...): Future[R] = {
+    val richProcess = new Process(theCommand) //This creates a OS process for theCommand
+    innerRun(richProcess, IntermediateResult(output = "", value = theDefaultValue, executionAction = Continue), theExpectBlocks)
+  }
+
+def innerRun(process: Process, intermediateResult: IntermediateResult[R], expectBlocks: List[ExpectBlock[R]]): Future[R] = {
+  expectBlocks match {
+    case headExpectBlock :: remainingExpectBlocks =>
+      val result = headExpectBlock.run(process, intermediateResult)
+      result.action match {
+        case Continue =>
+          innerRun(process, result, remainingExpectBlocks)
+        case Terminate =>
+          innerRun(process, result, List.empty[ExpectBlock[R]])
+      }
+    case _ => //We have no more expect blocks
+      process.destroy() //Make sure to destroy the OS process
+      Future.successful(intermediateResult.value)
+  }
+```
+
+Running an expect block corresponds roughly to the following:
+```scala
+def run(process: Process, intermediateResult: IntermediateResult[R]): Future[IntermediateResult[R]] = {
+  whens.find(_.matches(intermediateResult.output)) match {
+    case Some(when) =>
+      Future {
+        when.execute(process, intermediateResult)
+      }
+    case None =>
+      runWithMoreOutput(process, intermediateResult)
+}
+
+def runWithMoreOutput(process: Process, intermediateResult: IntermediateResult[R]): Future[IntermediateResult[R]] = {
+  Future {
+    val readText = process.read()
+    val newOutput = intermediateResult.output + readText
+    whens.find(_.matches(newOutput)) match {
+      case None => throw new NoMatchingPatternException(newOutput)
+      case Some(when) =>
+          when.execute(process, intermediateResult.copy(output = newOutput))
+    }
+  } recoverWith {
+    case NoMatchingPatternException(newOutput) if process.deadLineHasTimeLeft() =>
+      runWithMoreOutput(process, intermediateResult.copy(output = newOutput), expectID)
+    case e: TimeoutException =>
+      tryExecuteWhen(_.isInstanceOf[TimeoutWhen[R]], process, intermediateResult, e)
+    case e: EOFException =>
+      tryExecuteWhen(_.isInstanceOf[EndOfFileWhen[R]], process, intermediateResult, e)
+  }
+}
+
+def tryExecuteWhen(filter: When[R] => Boolean, process: Process, intermediateResult: IntermediateResult[R], e: Exception): Future[IntermediateResult[R]] = {
+  whens.find(filter) match {
+    case Some(when) =>
+      Future {
+        when.execute(process, intermediateResult)
+      }
+    case None =>
+      process.destroy() //Now we really failed. So we must destroy the OS process.
+      Future.failed(e)
+  }
+}
+```
+
+And finally executing a when corresponds roughly to the following:
+```scala
+def execute(process: Process, intermediateResult: IntermediateResult[R]): IntermediateResult[R] = {
+  val trimmedOutput = trimToMatchedText(intermediateResult.output)
+  var result = intermediateResult.copy[R](output = trimmedOutput)
+  actions foreach {
+    case Send(text) =>
+      process.print(text)
+    case Returning(r) =>
+      result = result.copy(value = r())
+    case Exit =>
+      //Preemptive exit to guarantee anything after this action does not get executed
+      return result.copy(executionAction = Terminate)
+  }
+  result
+}
+```
