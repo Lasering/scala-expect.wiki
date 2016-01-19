@@ -104,7 +104,7 @@ val e = new Expect(theCommand, theDefaultValue)(theExpectBlocks)
 ```
 The general outline of what happens when the `run` method is invoked is the following:
 
-(The outline is in Scala **pseudo-code** because its more expressive to explain it with code than with text.)
+(The outline is in Scala pseudo-code because its more expressive to explain it with code than with text.)
 ```scala
 def run(...): Future[R] = {
   //This creates a OS process for theCommand
@@ -115,38 +115,40 @@ def run(...): Future[R] = {
     executionAction = Continue
   )
 
-  def innerRun(expectBlocks: List[ExpectBlock[R]]): Future[R] = {
-    expectBlocks match {
-      case headExpectBlock :: remainingExpectBlocks =>
-        val result = headExpectBlock.run(process, intermediateResult)
-        result.action match {
-          case Continue => innerRun(process, result, remainingExpectBlocks)
-          case Terminate => innerRun(process, result, List.empty)
-        }
-      case _ => //We have no more expect blocks
-        process.destroy() //Make sure to destroy the OS process
-        Future.successful(intermediateResult.value)
+  def innerRun(expectBlocks: Seq[ExpectBlock[R]]): Future[R] = {
+    if (expectBlocks is empty) {
+      process.destroy() //Make sure to destroy the OS process
+      Future.successful(intermediateResult.value)
+    } else {
+      val result = expectBlocks.head.run(process, intermediateResult)
+      result.action match {
+        case Continue => innerRun(process, result, expectBlocks.tail)
+        case Terminate => innerRun(process, result, Seq.empty)
+      }
     }
   }
   
-  innerRun(richProcess, intermediate, theExpectBlocks)
+  innerRun(process, intermediateResult, theExpectBlocks)
 }
 ```
 
 Running an expect block corresponds roughly to the following:
 ```scala
 def run(process: Process, result: IntermediateResult[R]): Future[IntermediateResult[R]] = {
-  whens.find(_.matches(result.output)) match {
-    case Some(when) => Future(when.execute(process, result))
-    case None => runWithMoreOutput(process, result)
+  if (there is a when that matches against result.output) {
+    Future(when.execute(process, result))
+  } else {
+    runWithMoreOutput(process, result)
+  }
 }
 
 def runWithMoreOutput(process: Process, result: IntermediateResult[R]): Future[IntermediateResult[R]] = {
   Future {
     val newOutput = result.output + process.read()
-    whens.find(_.matches(newOutput)) match {
-      case None => throw new NoMatchingPatternException(newOutput)
-      case Some(when) => when.execute(process, result.copy(output = newOutput))
+    if (there is a when that matches against newOutput) {
+      when.execute(process, result.copy(output = newOutput))
+    } else {
+      throw new NoMatchingPatternException(newOutput)
     }
   } recoverWith {
     case NoMatchingPatternException(newOutput) =>
@@ -161,11 +163,13 @@ def runWithMoreOutput(process: Process, result: IntermediateResult[R]): Future[I
 And finally executing a when corresponds roughly to the following:
 ```scala
 def execute(process: Process, result: IntermediateResult[R]): IntermediateResult[R] = {
-  val trimmedOutput = trimToMatchedText(result.output)
+  val trimmedOutput = result.output minus all the text up to (inclusivé) the text matched by the when
   var newResult = result.copy(output = trimmedOutput)
   actions foreach {
-    case Send(text) => process.print(text)
-    case Returning(r) => newResult = newResult.copy(value = r())
+    case Send(text) =>
+      process.print(text)
+    case Returning(newValue) =>
+      newResult = newResult.copy(value = newValue)
     case Exit =>
       //Preemptive exit to guarantee anything after Exit does not get executed
       return newResult.copy(executionAction = Terminate)
