@@ -115,10 +115,8 @@ def innerRun(process: Process, intermediateResult: IntermediateResult[R], expect
     case headExpectBlock :: remainingExpectBlocks =>
       val result = headExpectBlock.run(process, intermediateResult)
       result.action match {
-        case Continue =>
-          innerRun(process, result, remainingExpectBlocks)
-        case Terminate =>
-          innerRun(process, result, List.empty[ExpectBlock[R]])
+        case Continue => innerRun(process, result, remainingExpectBlocks)
+        case Terminate => innerRun(process, result, List.empty[ExpectBlock[R]])
       }
     case _ => //We have no more expect blocks
       process.destroy() //Make sure to destroy the OS process
@@ -128,44 +126,24 @@ def innerRun(process: Process, intermediateResult: IntermediateResult[R], expect
 
 Running an expect block corresponds roughly to the following:
 ```scala
-def run(process: Process, intermediateResult: IntermediateResult[R]): Future[IntermediateResult[R]] = {
-  whens.find(_.matches(intermediateResult.output)) match {
-    case Some(when) =>
-      Future {
-        when.execute(process, intermediateResult)
-      }
-    case None =>
-      runWithMoreOutput(process, intermediateResult)
+def run(process: Process, result: IntermediateResult[R]): Future[IntermediateResult[R]] = {
+  whens.find(_.matches(result.output)) match {
+    case Some(when) => Future(when.execute(process, result))
+    case None => runWithMoreOutput(process, result)
 }
 
-def runWithMoreOutput(process: Process, intermediateResult: IntermediateResult[R]): Future[IntermediateResult[R]] = {
+def runWithMoreOutput(process: Process, result: IntermediateResult[R]): Future[IntermediateResult[R]] = {
   Future {
-    val readText = process.read()
-    val newOutput = intermediateResult.output + readText
+    val newOutput = result.output + process.read()
     whens.find(_.matches(newOutput)) match {
       case None => throw new NoMatchingPatternException(newOutput)
-      case Some(when) =>
-          when.execute(process, intermediateResult.copy(output = newOutput))
+      case Some(when) => when.execute(process, result.copy(output = newOutput))
     }
   } recoverWith {
-    case NoMatchingPatternException(newOutput) if process.deadLineHasTimeLeft() =>
-      runWithMoreOutput(process, intermediateResult.copy(output = newOutput), expectID)
-    case e: TimeoutException =>
-      tryExecuteWhen(_.isInstanceOf[TimeoutWhen[R]], process, intermediateResult, e)
-    case e: EOFException =>
-      tryExecuteWhen(_.isInstanceOf[EndOfFileWhen[R]], process, intermediateResult, e)
-  }
-}
-
-def tryExecuteWhen(filter: When[R] => Boolean, process: Process, intermediateResult: IntermediateResult[R], e: Exception): Future[IntermediateResult[R]] = {
-  whens.find(filter) match {
-    case Some(when) =>
-      Future {
-        when.execute(process, intermediateResult)
-      }
-    case None =>
-      process.destroy() //Now we really failed. So we must destroy the OS process.
-      Future.failed(e)
+    case NoMatchingPatternException(newOutput) =>
+      runWithMoreOutput(process, result.copy(output = newOutput))
+    case e: TimeoutException | EOFException =>
+      //If a TimeoutWhen | EndOfFileWhen exists execute it. Otherwise return Future.failed(e)
   }
 }
 ```
@@ -176,12 +154,10 @@ def execute(process: Process, intermediateResult: IntermediateResult[R]): Interm
   val trimmedOutput = trimToMatchedText(intermediateResult.output)
   var result = intermediateResult.copy[R](output = trimmedOutput)
   actions foreach {
-    case Send(text) =>
-      process.print(text)
-    case Returning(r) =>
-      result = result.copy(value = r())
+    case Send(text) => process.print(text)
+    case Returning(r) => result = result.copy(value = r())
     case Exit =>
-      //Preemptive exit to guarantee anything after this action does not get executed
+      //Preemptive exit to guarantee anything after Exit does not get executed
       return result.copy(executionAction = Terminate)
   }
   result
