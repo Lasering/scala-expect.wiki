@@ -9,7 +9,7 @@ You should only use scala expect if you cannot find a library that allows you to
 
 A good example for using it would be Kerberos. In the Java world there are a lot of ways to obtain a Kerberos ticket, however there is not a single library to let you perform management operations on a realm, such as creating and deleting principals. In theses cases you can either use [JNI](https://en.wikipedia.org/wiki/Java_Native_Interface) and invoke the Kerberos library directly using C (which is extremely error prone) or you can parse the output from the `kadmin` program.
 
-A bad example would be using scala expect for obtaining a webpage source (by expecting wget/curl) or using it to interact with PostgreSQL shell in order to populate a database. These are bad examples since there are already libraries that can perform these operations directly and much more efficiently.
+A bad example would be using scala expect for obtaining a webpage source (by expecting `wget` or `curl`) or using it to interact with PostgreSQL shell in order to populate a database. These are bad examples since there are already libraries that can perform these operations directly and much more efficiently.
 
 ## Disadvantages
 Parsing the output from a program is error prone since the output that is emitted might change in the future. You can still work around this problem by externalizing the expected output however this will make your program much harder to read.
@@ -18,20 +18,19 @@ There is also the problem of dealing with timeouts since you can't know how long
 
 ## Anatomy of an Expect
 
-This code represents a real world application of scala-expect.
-
 ```scala
+import work.martins.simon.expect.core._
+
 sealed trait ErrorCase
 case object PasswordIncorrect extends ErrorCase
 case object InsufficientPermissions extends ErrorCase
 case object UnknownError extends ErrorCase
 
-val unknownError: Either[ErrorCase, R] = Left(UnknownError)
+val unknownError: Either[ErrorCase, Boolean] = Left(UnknownError)
 
 val fullPrincipal = "kadmin/admin@EXAMPLE.COM"
 val password = "<PASSWORD>"
 
-//First part - defining the expect
 val e = new Expect(s"kadmin -p $fullPrincipal", defaultValue = unknownError)(
   new ExpectBlock(
     new StringWhen(s"Password for $fullPrincipal: ")(
@@ -43,8 +42,8 @@ val e = new Expect(s"kadmin -p $fullPrincipal", defaultValue = unknownError)(
       Returning(() => Left(PasswordIncorrect)),
       Exit
     ),
-    new RegexWhen("kadmin(.local)?: ".r)(
-      Sendln(s"add_principal -nokey $fullPrincipal")
+    new StringWhen("kadmin: ")(
+      Sendln(s"add_principal -nokey somePrincipal")
     )
   ),
   new ExpectBlock(
@@ -56,9 +55,6 @@ val e = new Expect(s"kadmin -p $fullPrincipal", defaultValue = unknownError)(
     )
   )
 )
-
-//Second part - running the expect
-e.run()
 ```
 
 ### Defining the expect
@@ -67,16 +63,13 @@ In the expect constructor:
 val e = new Expect(s"kadmin -p $fullPrincipal", defaultValue = unknownError)(
   new ExpectBlock(
     //Whens
-  ),
-  new ExpectBlock(
-    //Whens
   )
 )
 ```
 You need to specify at least three things:
-  - Command - the command to execute, in this case it is `s"kadmin -p $fullPrincipal"`.
-  - DefaultValue - this is the value that is returned by your expect if you don't have any returning action. This should be an error value because by default you have to assume the command is going to fail.
-  - `ExpectBlock`s - these are defined in the second argument list. If you use a different flavor of scala expect they will be defined slightly differently.
+  - `command` - the command to execute, in this case it is `s"kadmin -p $fullPrincipal"`.
+  - `defaultValue` - this is the value that is returned by your expect if you don't have any returning action. This should be an error value because by default you have to assume the command is going to fail.
+  - `expectBlocks` - these are defined in the second argument list. If you don't define any the default value will be returned when you run the expect.
 
 In an `ExpectBlock`:
 ```scala
@@ -84,14 +77,14 @@ In an `ExpectBlock`:
     new StringWhen("Incorrect password")(
       //Actions
     ),
-    new RegexWhen("kadmin(.local)?: ".r)(
+    new StringWhen("kadmin: ")(
       //Actions
     )
   )
 ```
 You need to specify at least one `When`. In these case we have two.
 
-An `ExpectBlock` represents a set of conditions that might happen at a certain point of executing the command. In this example after you send the principal password to kadmin you may either get an "Incorrect password" or the kadmin shell prompt.
+An `ExpectBlock` represents the possible outcomes of executing a command. In this example after you send the principal password to kadmin you may either get an "Incorrect password" or the kadmin shell prompt.
 
 In a `When`:
 ```scala
@@ -100,12 +93,8 @@ In a `When`:
       Exit
     )
 ```
-You need to specify a list of actions which may be empty.
+You need to specify a list of actions which may be empty. If the list is empty then expect will simply move on to the next expect block.
 
 A `When` represents the list of actions that will be executed if the condition is met. In this case: if output contains "Incorrect password".
 
-### Running it
-
-
-
-## How it runs
+## Inner workings of running an expect
