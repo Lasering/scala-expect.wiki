@@ -159,16 +159,16 @@ def runWithMoreOutput(process: Process, result: IntermediateResult[R]): Future[I
 
 And finally executing a when corresponds roughly to the following:
 ```scala
-def execute(process: Process, intermediateResult: IntermediateResult[R]): IntermediateResult[R] = {
-  val trimmedOutput = trimToMatchedText(intermediateResult.output)
-  var result = intermediateResult.copy(output = trimmedOutput)
+def execute(process: Process, result: IntermediateResult[R]): IntermediateResult[R] = {
+  val trimmedOutput = trimToMatchedText(result.output)
+  var newResult = result.copy(output = trimmedOutput)
   actions foreach {
     case Send(text) => process.print(text)
-    case Returning(r) => result = result.copy(value = r())
+    case Returning(r) => newResult = newResult.copy(value = r())
     case Exit =>
       //Preemptive exit to guarantee anything after Exit does not get executed
-      return result.copy(executionAction = Terminate)
+      return newResult.copy(executionAction = Terminate)
   }
-  result
+  newResult
 }
 ```
