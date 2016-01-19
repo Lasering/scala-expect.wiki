@@ -151,7 +151,8 @@ def runWithMoreOutput(process: Process, result: IntermediateResult[R]): Future[I
     case NoMatchingPatternException(newOutput) =>
       runWithMoreOutput(process, result.copy(output = newOutput))
     case e: TimeoutException | EOFException =>
-      //If a TimeoutWhen | EndOfFileWhen exists execute it. Otherwise return Future.failed(e)
+      //If a TimeoutWhen | EndOfFileWhen exists execute it.
+      //Otherwise return Future.failed(e)
   }
 }
 ```
