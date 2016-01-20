@@ -2,22 +2,22 @@
 ## Introduction
 Scala expect is a Scala implementation of a very small subset of the widely known [TCL Expect](https://en.wikipedia.org/wiki/Expect).
 
-It allows you to automate interactions with programs that expose a text terminal interface (CLI). However unlike TCL expect the scala expect does NOT use a pseudo terminal to interact with the programs, it simply reads from the standard out and standard error.
+It allows you to automate interactions with programs that expose a text terminal interface (CLI). However unlike TCL expect the scala expect does **not** use a pseudo terminal to interact with the programs, it simply reads from the standard out and standard error.
 
 ## Use cases
 You should only use scala expect if you cannot find a library that allows you to use the intended program directly. Or in other words you should use it as your **last resort**.
 
-A good example for using it would be Kerberos. In the Java world there are a lot of ways to obtain a Kerberos ticket, however there is not a single library to let you perform management operations on a realm, such as creating and deleting principals. In theses cases you can either use [JNI](https://en.wikipedia.org/wiki/Java_Native_Interface) to invoke the Kerberos library directly using C (which is extremely error prone) or you can parse the output from the `kadmin` program.
+A good example for using it would be Kerberos. In Java world there are a lot of ways to obtain a Kerberos ticket, however there isn't a single library that allows you to perform management operations on a realm, such as creating and deleting principals. In theses cases you can either use [JNI](https://en.wikipedia.org/wiki/Java_Native_Interface) to invoke the Kerberos library directly using C (which is extremely error prone) or you can parse the output from the _kadmin_ program.
 
 A bad example would be using scala expect for obtaining a webpage source (by expecting `wget` or `curl`) or using it to interact with PostgreSQL shell in order to populate a database. These are bad examples since there are libraries that can perform these operations directly and much more efficiently.
 
 ## Disadvantages
-Parsing the output from a program is error prone since the output that is emitted might change in the future. You can still work around this problem by externalizing the expected output however this will make your program much harder to read.
+Parsing the output from a program is error prone since the format of that output might change in the future. You can still work around this problem by externalizing the expected output, however this will make your program much harder to read.
 
 There is also the problem of dealing with timeouts since you can't know how long the program is going to take to answer your queries.
 
 ## Anatomy of an Expect
-We will use this real word example to explain the basic concepts. This example uses the `core` flavor.
+We will use this real word example to explain the basic concepts. This example uses the [`core`](Core) flavor.
 ```scala
 import work.martins.simon.expect.core._
 
@@ -59,7 +59,7 @@ val e = new Expect(s"kadmin -p $fullPrincipal", defaultValue = unknownError)(
 ### Expect
 The `Expect` is the starting point. To create one you need to specify at least three things:
   - `command` - the command to execute, in this case: `s"kadmin -p $fullPrincipal"`.
-  - `defaultValue` - this is the value that is returned by your expect if you don't have any returning action. This should be an error value because by default you have to assume the command is going to fail.
+  - `defaultValue` - the value that is returned by your expect if you don't have any returning action. This should be an error value because you have to assume, by default, the command is going to fail.
   - `expectBlocks` - these are defined in the second argument list. If you don't define any, the default value will be returned when you run the expect.
 
 ```scala
@@ -71,7 +71,7 @@ val e = new Expect(s"kadmin -p $fullPrincipal", defaultValue = unknownError)(
 ```
 
 ### ExpectBlock
-An `ExpectBlock` represents the possible outcomes of executing a command. In this example after you send the principal password to kadmin you may either get an "Incorrect password" or the kadmin shell prompt.
+An `ExpectBlock` represents the possible outcomes of executing a command. In this example after you send the principal password to _kadmin_ you may either get an "Incorrect password" or the _kadmin_ shell prompt.
 
 In order to create an expect block you need to specify at least one `When`.
 
