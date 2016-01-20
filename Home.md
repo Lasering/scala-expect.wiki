@@ -1,8 +1,8 @@
 # Scala Expect
 ## Introduction
-Scala expect is a Scala implementation of a very small subset of the widely known TCL expect.
+Scala expect is a Scala implementation of a very small subset of the widely known [TCL Expect](https://en.wikipedia.org/wiki/Expect).
 
-It allows you to automate interactions with programs that expose a text terminal interface (CLI). However unlike the [TCL Expect](https://en.wikipedia.org/wiki/Expect) scala expect does NOT use a pseudo terminal to interact with the programs, it simply reads from the standard out and standard error.
+It allows you to automate interactions with programs that expose a text terminal interface (CLI). However unlike TCL expect the scala expect does NOT use a pseudo terminal to interact with the programs, it simply reads from the standard out and standard error.
 
 ## Use cases
 You should only use scala expect if you cannot find a library that allows you to use the intended program directly. Or in other words you should use it as your **last resort**.
