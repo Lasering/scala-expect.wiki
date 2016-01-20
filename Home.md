@@ -113,10 +113,11 @@ class Expect[R](command: String, defaultValue: R)(expectBlocks: ExpectBlock[R]*)
         process.destroy() //Make sure to destroy the OS process
         Future.successful(intermediateResult.value)
       } else {
-        val result = expectBlocks.head.run(process, result)
-        result.action match {
-          case Continue => innerRun(result, expectBlocks.tail)
-          case Terminate => innerRun(result, Seq.empty)
+        expectBlocks.head.run(process, result).flatmap {
+          case result @ IntermediateResult(_, _, action) => action match {
+            case Continue => innerRun(result, expectBlocks.tail)
+            case Terminate => innerRun(result, Seq.empty)
+          }
         }
       }
     }
