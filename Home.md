@@ -7,7 +7,7 @@ It allows you to automate interactions with programs that expose a text terminal
 ## Use cases
 You should only use scala expect if you cannot find a library that allows you to use the intended program directly. Or in other words you should use it as your **last resort**.
 
-A good example for using it would be Kerberos. In the Java world there are a lot of ways to obtain a Kerberos ticket, however there is not a single library to let you perform management operations on a realm, such as creating and deleting principals. In theses cases you can either use [JNI](https://en.wikipedia.org/wiki/Java_Native_Interface) and invoke the Kerberos library directly using C (which is extremely error prone) or you can parse the output from the `kadmin` program.
+A good example for using it would be Kerberos. In the Java world there are a lot of ways to obtain a Kerberos ticket, however there is not a single library to let you perform management operations on a realm, such as creating and deleting principals. In theses cases you can either use [JNI](https://en.wikipedia.org/wiki/Java_Native_Interface) to invoke the Kerberos library directly using C (which is extremely error prone) or you can parse the output from the `kadmin` program.
 
 A bad example would be using scala expect for obtaining a webpage source (by expecting `wget` or `curl`) or using it to interact with PostgreSQL shell in order to populate a database. These are bad examples since there are libraries that can perform these operations directly and much more efficiently.
 
