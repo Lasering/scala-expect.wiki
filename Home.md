@@ -108,7 +108,8 @@ class Expect[R](command: String, defaultValue: R)(expectBlocks: ExpectBlock[R]*)
       value = defaultValue,
       executionAction = Continue)
 
-    def innerRun(result: IntermediateResult[R], expectBlocks: Seq[ExpectBlock[R]]): Future[R] = {
+    def innerRun(result: IntermediateResult[R],
+                 expectBlocks: Seq[ExpectBlock[R]]): Future[R] = {
       if (expectBlocks is empty) {
         process.destroy() //Make sure to destroy the OS process
         Future.successful(intermediateResult.value)
@@ -129,7 +130,8 @@ class Expect[R](command: String, defaultValue: R)(expectBlocks: ExpectBlock[R]*)
 
 **`ExpectBlock.run`** corresponds roughly to the following:
 ```scala
-def run(process: Process, result: IntermediateResult[R]): Future[IntermediateResult[R]] = {
+def run(process: Process,
+        result: IntermediateResult[R]): Future[IntermediateResult[R]] = {
   if (there is a when that matches against result.output) {
     Future(when.execute(process, result))
   } else {
@@ -137,7 +139,8 @@ def run(process: Process, result: IntermediateResult[R]): Future[IntermediateRes
   }
 }
 
-def runWithMoreOutput(process: Process, result: IntermediateResult[R]): Future[IntermediateResult[R]] = {
+def runWithMoreOutput(process: Process,
+                      result: IntermediateResult[R]): Future[IntermediateResult[R]] = {
   Future {
     val newOutput = result.output + process.read()
     if (there is a when that matches against newOutput) {
@@ -158,7 +161,8 @@ def runWithMoreOutput(process: Process, result: IntermediateResult[R]): Future[I
 And finally **`When.execute`** corresponds roughly to the following:
 ```scala
 def execute(process: Process, result: IntermediateResult[R]): IntermediateResult[R] = {
-  val trimmedOutput = result.output minus all the text up to (inclusivé) the text matched by the when
+  val trimmedOutput = result.output minus all the text up to 
+                     (including) the text matched by the when
   var newResult = result.copy(output = trimmedOutput)
   actions foreach {
     case Send(text) =>
